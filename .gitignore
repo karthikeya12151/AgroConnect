@@ -22,3 +22,8 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+
+# Private database configuration
+backend/src/main/resources/application.properties
+
+desktop.ini
