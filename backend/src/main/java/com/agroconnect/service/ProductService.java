@@ -2,6 +2,7 @@ package com.agroconnect.service;
 
 import java.util.List;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,17 +30,17 @@ public class ProductService {
 
     private User getFarmer(String email) {
 
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "User not found"));
+    User user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new IllegalArgumentException(
+                    "User not found"));
 
-        if (user.getRole() != Role.FARMER) {
-            throw new IllegalArgumentException(
-                    "Only farmers can manage products");
-        }
-
-        return user;
+    if (user.getRole() != Role.FARMER) {
+        throw new AccessDeniedException(
+                "Only farmers can manage products");
     }
+
+    return user;
+}
 
     @Transactional
     public ProductResponse createProduct(
@@ -122,19 +123,19 @@ public class ProductService {
         productRepository.delete(product);
     }
 
-    private Product getOwnedProduct(Long productId, User farmer) {
+   private Product getOwnedProduct(Long productId, User farmer) {
 
-        Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Product not found"));
+    Product product = productRepository.findById(productId)
+            .orElseThrow(() -> new IllegalArgumentException(
+                    "Product not found"));
 
-        if (!product.getFarmer().getId().equals(farmer.getId())) {
-            throw new IllegalArgumentException(
-                    "You are not authorized to manage this product");
-        }
-
-        return product;
+    if (!product.getFarmer().getId().equals(farmer.getId())) {
+        throw new AccessDeniedException(
+                "You are not authorized to manage this product");
     }
+
+    return product;
+}
 
     private ProductResponse mapToResponse(Product product) {
 

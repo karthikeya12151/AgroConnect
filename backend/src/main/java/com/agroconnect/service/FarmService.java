@@ -5,7 +5,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import org.springframework.security.access.AccessDeniedException;
 import com.agroconnect.dto.FarmRequest;
 import com.agroconnect.dto.FarmResponse;
 import com.agroconnect.entity.Farm;
@@ -36,9 +36,9 @@ public class FarmService {
                 ));
 
         if (user.getRole() != Role.FARMER) {
-            throw new IllegalArgumentException(
-                    "Only farmers can manage farms"
-            );
+            throw new AccessDeniedException(
+        "Only farmers can manage farms"
+);
         }
 
         return user;
@@ -124,9 +124,9 @@ public class FarmService {
                 ));
 
         if (!farm.getFarmer().getId().equals(farmer.getId())) {
-            throw new IllegalArgumentException(
-                    "You are not authorized to access this farm"
-            );
+            throw new AccessDeniedException(
+        "You are not authorized to access this farm"
+);
         }
 
         return farm;

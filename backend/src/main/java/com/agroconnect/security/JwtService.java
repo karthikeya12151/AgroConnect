@@ -16,7 +16,7 @@ public class JwtService {
 
     private final SecretKey secretKey;
 
-    private final long expirationTime = 86400000;
+    private static final long EXPIRATION_TIME = 24 * 60 * 60 * 1000;
 
     public JwtService() {
 
@@ -37,7 +37,7 @@ public class JwtService {
         Date currentDate = new Date();
 
         Date expirationDate = new Date(
-            currentDate.getTime() + expirationTime
+            currentDate.getTime() + EXPIRATION_TIME
         );
 
         return Jwts.builder()
