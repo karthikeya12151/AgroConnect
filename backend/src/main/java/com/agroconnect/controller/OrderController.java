@@ -74,7 +74,7 @@ public class OrderController {
     @PatchMapping("/{orderId}/status")
     public OrderResponse updateOrderStatus(
             @PathVariable Long orderId,
-            @RequestParam OrderStatus status,
+            @RequestParam @jakarta.validation.constraints.NotNull OrderStatus status,
             Principal principal) {
 
         return orderService.updateOrderStatus(
