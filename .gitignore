@@ -1,0 +1,24 @@
+# Java
+*.class
+target/
+*.jar
+
+# React / Node
+node_modules/
+dist/
+.env
+.env.*
+
+# Keep example environment templates
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
