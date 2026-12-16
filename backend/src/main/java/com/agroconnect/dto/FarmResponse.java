@@ -5,14 +5,14 @@ import java.time.LocalDateTime;
 
 public class FarmResponse {
 
-    private Long id;
-    private String farmName;
-    private String location;
-    private Double landArea;
-    private String soilType;
-    private String irrigationType;
-    private Long farmerId;
-    private LocalDateTime createdAt;
+    private final Long id;
+    private final String farmName;
+    private final String location;
+    private final Double landArea;
+    private final String soilType;
+    private final String irrigationType;
+    private final Long farmerId;
+    private final LocalDateTime createdAt;
 
     public FarmResponse(
             Long id,

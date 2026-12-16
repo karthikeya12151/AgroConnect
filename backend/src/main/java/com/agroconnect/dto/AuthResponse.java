@@ -4,11 +4,11 @@ import com.agroconnect.entity.Role;
 
 public class AuthResponse {
 
-    private String token;
-    private Long id;
-    private String fullName;
-    private String email;
-    private Role role;
+    private final String token;
+    private final Long id;
+    private final String fullName;
+    private final String email;
+    private final Role role;
 
     public AuthResponse(String token, Long id, String fullName,
                         String email, Role role) {
