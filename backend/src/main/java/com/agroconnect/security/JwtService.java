@@ -53,13 +53,12 @@ public class JwtService {
         return extractAllClaims(token).getSubject();
     }
 
-    public boolean isTokenValid(String token, String email) {
+   public boolean isTokenValid(String token, String email) {
 
-        String extractedEmail = extractEmail(token);
+    String extractedEmail = extractEmail(token);
 
-        return extractedEmail.equals(email)
-                && !isTokenExpired(token);
-    }
+    return extractedEmail.equals(email);
+}
 
     private boolean isTokenExpired(String token) {
 

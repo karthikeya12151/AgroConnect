@@ -1,9 +1,13 @@
+
 package com.agroconnect.service;
+
+import java.util.Locale;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.agroconnect.dto.AuthResponse;
 import com.agroconnect.dto.LoginRequest;
@@ -33,9 +37,14 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
+    @Transactional
     public AuthResponse register(RegisterRequest request) {
 
-        if (userRepository.existsByEmail(request.getEmail())) {
+        String email = request.getEmail()
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
+        if (userRepository.existsByEmail(email)) {
             throw new IllegalArgumentException(
                     "Email is already registered"
             );
@@ -51,8 +60,8 @@ public class AuthService {
 
         User user = new User();
 
-        user.setFullName(request.getFullName());
-        user.setEmail(request.getEmail());
+        user.setFullName(request.getFullName().trim());
+        user.setEmail(email);
         user.setPasswordHash(
                 passwordEncoder.encode(request.getPassword())
         );
@@ -74,14 +83,18 @@ public class AuthService {
 
     public AuthResponse login(LoginRequest request) {
 
+        String email = request.getEmail()
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        request.getEmail(),
+                        email,
                         request.getPassword()
                 )
         );
 
-        User user = userRepository.findByEmail(request.getEmail())
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "User not found"
                 ));
