@@ -60,12 +60,6 @@ public class JwtService {
     return extractedEmail.equals(email);
 }
 
-    private boolean isTokenExpired(String token) {
-
-        return extractAllClaims(token)
-                .getExpiration()
-                .before(new Date());
-    }
 
     private Claims extractAllClaims(String token) {
 
