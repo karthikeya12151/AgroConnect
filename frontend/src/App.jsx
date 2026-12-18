@@ -333,17 +333,27 @@ function Dashboard({ user, onLogout }) {
   const isBuyer = role === "BUYER";
   const isAdmin = role === "ADMIN";
 
+  // Role-specific navigation
   const navItems = [
     "Dashboard",
     "Marketplace",
-    "Soil & Crop Advisor",
-    "Fertilizer Guide",
-    "Crop Disease Assistant",
-    "Nearby Crop Finder",
-    "Smart Crop Suggestions",
-    "Agro AI Assistant",
-    ...(isFarmer ? ["Sell Harvest", "My Products", "Received Orders"] : []),
+
+    ...(isFarmer
+      ? [
+          "Soil & Crop Advisor",
+          "Fertilizer Guide",
+          "Crop Disease Assistant",
+          "Nearby Crop Finder",
+          "Smart Crop Suggestions",
+          "Agro AI Assistant",
+          "Sell Harvest",
+          "My Products",
+          "Received Orders",
+        ]
+      : []),
+
     ...(isBuyer ? ["My Orders"] : []),
+
     ...(isAdmin ? ["Admin"] : []),
   ];
 
@@ -633,13 +643,16 @@ function Dashboard({ user, onLogout }) {
           <Orders orders={orders} isFarmer onUpdate={handleUpdateOrder} />
         )}
 
-        {page === "Soil & Crop Advisor" && <SoilCropAdvisor />}
+        {/* Farming tools are accessible only to Farmer accounts */}
+        {isFarmer && page === "Soil & Crop Advisor" && <SoilCropAdvisor />}
 
-        {page === "Fertilizer Guide" && <FertilizerGuide />}
+        {isFarmer && page === "Fertilizer Guide" && <FertilizerGuide />}
 
-        {page === "Crop Disease Assistant" && <CropDiseaseAssistant />}
+        {isFarmer && page === "Crop Disease Assistant" && (
+          <CropDiseaseAssistant />
+        )}
 
-        {page === "Nearby Crop Finder" && (
+        {isFarmer && page === "Nearby Crop Finder" && (
           <NearbyCropFinder
             products={products}
             setSearch={setSearch}
@@ -648,9 +661,13 @@ function Dashboard({ user, onLogout }) {
           />
         )}
 
-        {page === "Smart Crop Suggestions" && <SmartCropSuggestions />}
+        {isFarmer && page === "Smart Crop Suggestions" && (
+          <SmartCropSuggestions />
+        )}
 
-        {page === "Agro AI Assistant" && <AgroAIAssistant />}
+        {isFarmer && page === "Agro AI Assistant" && (
+          <AgroAIAssistant />
+        )}
 
         {page === "Admin" && isAdmin && <AdminPanel />}
       </main>
@@ -679,54 +696,57 @@ function DashboardHome({ products, orders, isFarmer, isBuyer, onNavigate }) {
         <StatCard title="Pending Orders" value={pendingOrders} icon="⏳" />
       </div>
 
-      <section className="panel">
-        <h2>🌱 Agricultural Tools & Suggestions</h2>
-        <p>Explore smart farming resources and marketplace features.</p>
+      {/* Farmer-only farming tools section */}
+      {isFarmer && (
+        <section className="panel">
+          <h2>🌱 Agricultural Tools & Suggestions</h2>
+          <p>Explore smart farming resources and marketplace features.</p>
 
-        <div className="tool-grid">
-          <ToolCard
-            icon="🌿"
-            title="Soil & Crop Advisor"
-            description="Discover crops suited to your soil and pH."
-            onClick={() => onNavigate("Soil & Crop Advisor")}
-          />
+          <div className="tool-grid">
+            <ToolCard
+              icon="🌿"
+              title="Soil & Crop Advisor"
+              description="Discover crops suited to your soil and pH."
+              onClick={() => onNavigate("Soil & Crop Advisor")}
+            />
 
-          <ToolCard
-            icon="🧪"
-            title="Fertilizer Guide"
-            description="Understand NPK nutrients and fertilizer basics."
-            onClick={() => onNavigate("Fertilizer Guide")}
-          />
+            <ToolCard
+              icon="🧪"
+              title="Fertilizer Guide"
+              description="Understand NPK nutrients and fertilizer basics."
+              onClick={() => onNavigate("Fertilizer Guide")}
+            />
 
-          <ToolCard
-            icon="🦠"
-            title="Crop Disease Assistant"
-            description="Get guidance on identifying common crop problems."
-            onClick={() => onNavigate("Crop Disease Assistant")}
-          />
+            <ToolCard
+              icon="🦠"
+              title="Crop Disease Assistant"
+              description="Get guidance on identifying common crop problems."
+              onClick={() => onNavigate("Crop Disease Assistant")}
+            />
 
-          <ToolCard
-            icon="📍"
-            title="Nearby Crop Finder"
-            description="Explore products by location."
-            onClick={() => onNavigate("Nearby Crop Finder")}
-          />
+            <ToolCard
+              icon="📍"
+              title="Nearby Crop Finder"
+              description="Explore products by location."
+              onClick={() => onNavigate("Nearby Crop Finder")}
+            />
 
-          <ToolCard
-            icon="🌤️"
-            title="Smart Crop Suggestions"
-            description="Explore crops by soil, season and water needs."
-            onClick={() => onNavigate("Smart Crop Suggestions")}
-          />
+            <ToolCard
+              icon="🌤️"
+              title="Smart Crop Suggestions"
+              description="Explore crops by soil, season and water needs."
+              onClick={() => onNavigate("Smart Crop Suggestions")}
+            />
 
-          <ToolCard
-            icon="🤖"
-            title="Agro AI Assistant"
-            description="Open the agricultural assistant interface."
-            onClick={() => onNavigate("Agro AI Assistant")}
-          />
-        </div>
-      </section>
+            <ToolCard
+              icon="🤖"
+              title="Agro AI Assistant"
+              description="Open the agricultural assistant interface."
+              onClick={() => onNavigate("Agro AI Assistant")}
+            />
+          </div>
+        </section>
+      )}
 
       <section className="panel">
         <h2>Quick Actions</h2>
