@@ -39,6 +39,21 @@ export const loginUser = (credentials) =>
 export const registerUser = (userData) =>
   api.post("/api/auth/register", userData);
 
+// AI ASSISTANT
+export const askAgroAI = (question, history = []) =>
+  api.post("/api/ai/chat", { question, history });
+
+export const analyzeCropHealth = ({ crop, symptoms, image }) => {
+  const formData = new FormData();
+  formData.append("crop", crop);
+  formData.append("symptoms", symptoms);
+  if (image) formData.append("image", image);
+
+  return api.post("/api/ai/disease-detection", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+};
+
 // PRODUCTS / HARVEST
 export const getProducts = () =>
   api.get("/api/products");
@@ -46,8 +61,18 @@ export const getProducts = () =>
 export const getProductById = (id) =>
   api.get(`/api/products/${id}`);
 
-export const createProduct = (productData) =>
-  api.post("/api/products", productData);
+export const createProduct = (productData, images = []) => {
+  const formData = new FormData();
+  formData.append(
+    "product",
+    new Blob([JSON.stringify(productData)], { type: "application/json" })
+  );
+  images.forEach((image) => formData.append("images", image));
+
+  return api.post("/api/products", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+};
 
 export const updateProduct = (id, productData) =>
   api.put(`/api/products/${id}`, productData);

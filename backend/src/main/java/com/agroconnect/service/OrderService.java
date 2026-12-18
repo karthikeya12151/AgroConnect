@@ -210,56 +210,53 @@ public class OrderService {
         boolean isFarmer =
                 order.getFarmer().getId().equals(user.getId());
 
-        if (newStatus == OrderStatus.CANCELLED) {
+        switch (newStatus) {
+            case CANCELLED -> {
+                if (!isBuyer) {
+                    throw new AccessDeniedException(
+                            "Only the buyer can cancel this order");
+                }
 
-            if (!isBuyer) {
-                throw new AccessDeniedException(
-                        "Only the buyer can cancel this order");
+                if (order.getStatus() != OrderStatus.PENDING) {
+                    throw new IllegalArgumentException(
+                            "Only pending orders can be cancelled");
+                }
+
+                restoreStock(order);
             }
+            case REJECTED -> {
+                if (!isFarmer) {
+                    throw new AccessDeniedException(
+                            "Only the farmer can reject this order");
+                }
 
-            if (order.getStatus() != OrderStatus.PENDING) {
-                throw new IllegalArgumentException(
-                        "Only pending orders can be cancelled");
+                if (order.getStatus() != OrderStatus.PENDING) {
+                    throw new IllegalArgumentException(
+                            "Only pending orders can be rejected");
+                }
+
+                restoreStock(order);
             }
+            default -> {
+                if (!isFarmer) {
+                    throw new AccessDeniedException(
+                            "Only farmers can update order status");
+                }
 
-            restoreStock(order);
-        }
+                boolean validTransition =
+                        (order.getStatus() == OrderStatus.PENDING
+                                && newStatus == OrderStatus.CONFIRMED)
+                        || (order.getStatus() == OrderStatus.CONFIRMED
+                                && newStatus == OrderStatus.PROCESSING)
+                        || (order.getStatus() == OrderStatus.PROCESSING
+                                && newStatus == OrderStatus.SHIPPED)
+                        || (order.getStatus() == OrderStatus.SHIPPED
+                                && newStatus == OrderStatus.DELIVERED);
 
-        else if (newStatus == OrderStatus.REJECTED) {
-
-            if (!isFarmer) {
-                throw new AccessDeniedException(
-                        "Only the farmer can reject this order");
-            }
-
-            if (order.getStatus() != OrderStatus.PENDING) {
-                throw new IllegalArgumentException(
-                        "Only pending orders can be rejected");
-            }
-
-            restoreStock(order);
-        }
-
-        else {
-
-            if (!isFarmer) {
-                throw new AccessDeniedException(
-                        "Only farmers can update order status");
-            }
-
-            boolean validTransition =
-                    (order.getStatus() == OrderStatus.PENDING
-                            && newStatus == OrderStatus.CONFIRMED)
-                    || (order.getStatus() == OrderStatus.CONFIRMED
-                            && newStatus == OrderStatus.PROCESSING)
-                    || (order.getStatus() == OrderStatus.PROCESSING
-                            && newStatus == OrderStatus.SHIPPED)
-                    || (order.getStatus() == OrderStatus.SHIPPED
-                            && newStatus == OrderStatus.DELIVERED);
-
-            if (!validTransition) {
-                throw new IllegalArgumentException(
-                        "Invalid order status transition");
+                if (!validTransition) {
+                    throw new IllegalArgumentException(
+                            "Invalid order status transition");
+                }
             }
         }
 

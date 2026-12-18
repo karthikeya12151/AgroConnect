@@ -1,6 +1,8 @@
 package com.agroconnect.dto;
 
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.List;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -28,6 +30,10 @@ public class ProductResponse {
     private Double pricePerUnit;
 
     private String location;
+
+    private Map<String, String> additionalDetails;
+
+    private List<String> imageUrls;
 
     private String status;
 

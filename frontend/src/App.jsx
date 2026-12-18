@@ -1,6 +1,26 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ArrowRight,
+  Bot,
+  Bug,
+  ClipboardList,
+  FlaskConical,
+  LayoutDashboard,
+  Leaf,
+  LogOut,
+  MapPin,
+  Package,
+  PlusCircle,
+  RefreshCw,
+  ShieldCheck,
+  Sprout,
+  Store,
+  UserRound,
+} from "lucide-react";
+import {
+  analyzeCropHealth,
+  askAgroAI,
   loginUser,
   registerUser,
   getProducts,
@@ -41,6 +61,27 @@ const categories = [
   "Seeds",
   "Other",
 ];
+
+const maxProductImages = 5;
+const maxProductImageSize = 5 * 1024 * 1024;
+const maxAdditionalDetails = 10;
+const productImageTypes = ["image/jpeg", "image/png"];
+
+const navigationIcons = {
+  Dashboard: LayoutDashboard,
+  Marketplace: Store,
+  Profile: UserRound,
+  "Smart Crop Advisor": Sprout,
+  "Fertilizer Guide": FlaskConical,
+  "Crop Disease Assistant": Bug,
+  "Nearby Crop Finder": MapPin,
+  "Agro AI Assistant": Bot,
+  "Sell Harvest": PlusCircle,
+  "My Products": Package,
+  "Received Orders": ClipboardList,
+  "My Orders": ClipboardList,
+  Admin: ShieldCheck,
+};
 
 const crops = [
   {
@@ -131,6 +172,15 @@ function getProductId(product) {
   return product?.id ?? product?.productId;
 }
 
+function getProductImageUrl(imagePath) {
+  if (!imagePath) return null;
+
+  return new URL(
+    imagePath,
+    import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"
+  ).toString();
+}
+
 function getOrderId(order) {
   return order?.id ?? order?.orderId;
 }
@@ -157,17 +207,19 @@ export default function App() {
   });
 
   const saveSession = (data) => {
-    const sessionUser = {
-      id: data.id,
-      fullName: data.fullName,
-      email: data.email,
-      role: data.role,
-    };
-
-    localStorage.setItem("agroconnect_token", data.token);
-    localStorage.setItem("agroconnect_user", JSON.stringify(sessionUser));
-    setUser(sessionUser);
+  const sessionUser = {
+    id: data.id,
+    fullName: data.fullName,
+    email: data.email,
+    phone: data.phone || "",
+    role: data.role,
   };
+
+  localStorage.setItem("agroconnect_user", JSON.stringify(sessionUser));
+  localStorage.setItem("agroconnect_token", data.token);
+
+  setUser(sessionUser);
+};
 
   const logout = () => {
     localStorage.removeItem("agroconnect_token");
@@ -311,6 +363,7 @@ function AuthScreen({ onLogin }) {
                 : "Create Account"}
           </button>
         </form>
+
       </div>
     </div>
   );
@@ -321,9 +374,11 @@ function Dashboard({ user, onLogout }) {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [listing, setListing] = useState(emptyListing);
+  const [customListingDetails, setCustomListingDetails] = useState([]);
+  const [productPhotos, setProductPhotos] = useState([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [notification, setNotification] = useState("");
   const [error, setError] = useState("");
@@ -333,18 +388,16 @@ function Dashboard({ user, onLogout }) {
   const isBuyer = role === "BUYER";
   const isAdmin = role === "ADMIN";
 
-  // Role-specific navigation
   const navItems = [
     "Dashboard",
     "Marketplace",
-
+    "Profile",
     ...(isFarmer
       ? [
-          "Soil & Crop Advisor",
+          "Smart Crop Advisor",
           "Fertilizer Guide",
           "Crop Disease Assistant",
           "Nearby Crop Finder",
-          "Smart Crop Suggestions",
           "Agro AI Assistant",
           "Sell Harvest",
           "My Products",
@@ -355,41 +408,67 @@ function Dashboard({ user, onLogout }) {
     ...(isBuyer ? ["My Orders"] : []),
 
     ...(isAdmin ? ["Admin"] : []),
+
   ];
 
-  const loadProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     const response = isFarmer ? await getMyProducts() : await getProducts();
-    setProducts(getList(response));
-  };
+    return getList(response);
+  }, [isFarmer]);
 
-  const loadOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     if (isFarmer) {
       const response = await getReceivedOrders();
-      setOrders(getList(response));
+      return getList(response);
     } else if (isBuyer) {
       const response = await getMyOrders();
-      setOrders(getList(response));
-    } else {
-      setOrders([]);
+      return getList(response);
     }
-  };
+    return [];
+  }, [isBuyer, isFarmer]);
 
-  const refreshData = async () => {
-    setLoading(true);
-    setError("");
+  const fetchDashboardData = useCallback(
+    () => Promise.all([fetchProducts(), fetchOrders()]),
+    [fetchOrders, fetchProducts]
+  );
+
+  const refreshData = useCallback(async ({ showLoading = true } = {}) => {
+    if (showLoading) {
+      setLoading(true);
+      setError("");
+    }
 
     try {
-      await Promise.all([loadProducts(), loadOrders()]);
+      const [loadedProducts, loadedOrders] = await fetchDashboardData();
+      setProducts(loadedProducts);
+      setOrders(loadedOrders);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  };
+  }, [fetchDashboardData]);
 
   useEffect(() => {
-    refreshData();
-  }, [user.role]);
+    let active = true;
+    fetchDashboardData()
+      .then(([loadedProducts, loadedOrders]) => {
+        if (active) {
+          setProducts(loadedProducts);
+          setOrders(loadedOrders);
+        }
+      })
+      .catch((err) => {
+        if (active) setError(getErrorMessage(err));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchDashboardData]);
 
   const notify = (message) => {
     setNotification(message);
@@ -420,21 +499,47 @@ function Dashboard({ user, onLogout }) {
       return;
     }
 
+    if (
+      customListingDetails.some(
+        ({ name, value }) => !name.trim() || !value.trim()
+      )
+    ) {
+      setError("Enter a name and value for each additional detail.");
+      return;
+    }
+
+    const additionalDetails = Object.fromEntries(
+      customListingDetails.map(({ name, value }) => [name.trim(), value.trim()])
+    );
+    const normalizedNames = Object.keys(additionalDetails).map((name) =>
+      name.toLowerCase()
+    );
+    if (new Set(normalizedNames).size !== normalizedNames.length) {
+      setError("Each additional detail must have a unique name.");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
 
     try {
-      await createProduct({
-        productName: listing.productName,
-        description: listing.description,
-        category: listing.category,
-        quantity: Number(listing.quantity),
-        unit: listing.unit,
-        pricePerUnit: Number(listing.pricePerUnit),
-        location: listing.location,
-      });
+      await createProduct(
+        {
+          productName: listing.productName,
+          description: listing.description,
+          category: listing.category,
+          quantity: Number(listing.quantity),
+          unit: listing.unit,
+          pricePerUnit: Number(listing.pricePerUnit),
+          location: listing.location,
+          additionalDetails,
+        },
+        productPhotos
+      );
 
       setListing(emptyListing);
+      setCustomListingDetails([]);
+      setProductPhotos([]);
       notify("Harvest listed successfully!");
       await refreshData();
       setPage("My Products");
@@ -552,23 +657,44 @@ function Dashboard({ user, onLogout }) {
   return (
     <div className="agro-app">
       <aside className="sidebar">
-        <h2>🌱 AgroConnect</h2>
-        <p className="sidebar-user">{user.fullName}</p>
-        <span className="role-badge">{role}</span>
+        <div className="brand-lockup">
+          <span className="brand-mark"><Sprout aria-hidden="true" /></span>
+          <span className="brand-name">
+            AgroConnect
+            <small>Growing together</small>
+          </span>
+        </div>
+
+        <div className="sidebar-account">
+          <div className="sidebar-avatar" aria-hidden="true">
+            {(user.fullName || "A").charAt(0).toUpperCase()}
+          </div>
+          <div className="sidebar-account-info">
+            <p className="sidebar-user">{user.fullName}</p>
+            <span className="role-badge">{role}</span>
+          </div>
+        </div>
 
         <nav>
-          {navItems.map((item) => (
-            <button
-              key={item}
-              className={page === item ? "active" : ""}
-              onClick={() => setPage(item)}
-            >
-              {item}
-            </button>
-          ))}
+          <span className="nav-section-label">WORKSPACE</span>
+          {navItems.map((item) => {
+            const Icon = navigationIcons[item] || Leaf;
+            return (
+              <button
+                key={item}
+                className={page === item ? "active" : ""}
+                onClick={() => setPage(item)}
+                aria-current={page === item ? "page" : undefined}
+              >
+                <Icon aria-hidden="true" />
+                <span>{item}</span>
+              </button>
+            );
+          })}
         </nav>
 
         <button className="logout-button" onClick={onLogout}>
+          <LogOut aria-hidden="true" />
           Logout
         </button>
       </aside>
@@ -576,11 +702,31 @@ function Dashboard({ user, onLogout }) {
       <main className="main-content">
         <header className="topbar">
           <div>
+            <p className="topbar-eyebrow">AGROCONNECT / {page.toUpperCase()}</p>
             <h1>{page}</h1>
-            <p>Welcome back, {user.fullName}!</p>
+            <p>Welcome back, <strong>{user.fullName}</strong></p>
           </div>
 
-          <button onClick={refreshData}>↻ Refresh</button>
+          <div className="topbar-actions">
+            <button
+              className="topbar-profile"
+              onClick={() => setPage("Profile")}
+              aria-label={`Open profile for ${user.fullName}`}
+            >
+              <span className="topbar-profile-avatar" aria-hidden="true">
+                {(user.fullName || "A").charAt(0).toUpperCase()}
+              </span>
+              <span className="topbar-profile-copy">
+                <strong>{user.fullName}</strong>
+                <small>Profile</small>
+              </span>
+              <UserRound className="topbar-profile-icon" aria-hidden="true" />
+            </button>
+            <button className="refresh-button" onClick={refreshData} disabled={loading}>
+              <RefreshCw aria-hidden="true" />
+              <span>{loading ? "Refreshing..." : "Refresh"}</span>
+            </button>
+          </div>
         </header>
 
         {notification && (
@@ -605,7 +751,9 @@ function Dashboard({ user, onLogout }) {
             onNavigate={setPage}
           />
         )}
-
+        {page === "Profile" && (
+          <UserProfile user={user} onLogout={onLogout} />
+        )}
         {page === "Marketplace" && (
           <Marketplace
             products={filteredProducts}
@@ -622,6 +770,10 @@ function Dashboard({ user, onLogout }) {
           <SellHarvest
             listing={listing}
             setListing={setListing}
+            customDetails={customListingDetails}
+            setCustomDetails={setCustomListingDetails}
+            photos={productPhotos}
+            setPhotos={setProductPhotos}
             onSubmit={handleCreateProduct}
             submitting={submitting}
           />
@@ -643,8 +795,9 @@ function Dashboard({ user, onLogout }) {
           <Orders orders={orders} isFarmer onUpdate={handleUpdateOrder} />
         )}
 
-        {/* Farming tools are accessible only to Farmer accounts */}
-        {isFarmer && page === "Soil & Crop Advisor" && <SoilCropAdvisor />}
+        {isFarmer && page === "Smart Crop Advisor" && (
+          <SmartCropAdvisor />
+        )}
 
         {isFarmer && page === "Fertilizer Guide" && <FertilizerGuide />}
 
@@ -661,17 +814,79 @@ function Dashboard({ user, onLogout }) {
           />
         )}
 
-        {isFarmer && page === "Smart Crop Suggestions" && (
-          <SmartCropSuggestions />
-        )}
-
-        {isFarmer && page === "Agro AI Assistant" && (
-          <AgroAIAssistant />
-        )}
+        {isFarmer && page === "Agro AI Assistant" && <AgroAIAssistant />}
 
         {page === "Admin" && isAdmin && <AdminPanel />}
       </main>
     </div>
+  );
+}
+
+function UserProfile({ user, onLogout }) {
+  const role = getRoleName(user?.role);
+  const fullName = user?.fullName || "AgroConnect User";
+  const initials = fullName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((name) => name[0])
+    .join("")
+    .toUpperCase();
+
+  return (
+    <section className="profile-page">
+      <div className="profile-header">
+        <div className="profile-avatar" aria-hidden="true">
+          {initials || "A"}
+        </div>
+        <div className="profile-header-info">
+          <h2>{fullName}</h2>
+          <span className="role-badge">{role || "User"}</span>
+          <p>AgroConnect account details</p>
+        </div>
+      </div>
+
+      <h2 className="profile-section-title">Personal Details</h2>
+      <div className="profile-details">
+        <div className="profile-detail-card">
+          <span className="profile-detail-icon"><UserRound aria-hidden="true" /></span>
+          <div>
+            <label>Full Name</label>
+            <h3>{fullName}</h3>
+          </div>
+        </div>
+
+        <div className="profile-detail-card">
+          <span className="profile-detail-icon"><span aria-hidden="true">✉</span></span>
+          <div>
+            <label>Email Address</label>
+            <h3>{user?.email || "Not available"}</h3>
+          </div>
+        </div>
+
+        <div className="profile-detail-card">
+          <span className="profile-detail-icon"><span aria-hidden="true">☎</span></span>
+          <div>
+            <label>Phone Number</label>
+            <h3>{user?.phone || "Not provided"}</h3>
+          </div>
+        </div>
+
+        <div className="profile-detail-card">
+          <span className="profile-detail-icon"><ShieldCheck aria-hidden="true" /></span>
+          <div>
+            <label>Account Role</label>
+            <h3>{role || "User"}</h3>
+          </div>
+        </div>
+      </div>
+
+      <div className="profile-actions">
+        <button type="button" className="logout-button" onClick={onLogout}>
+          Logout
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -689,6 +904,43 @@ function DashboardHome({ products, orders, isFarmer, isBuyer, onNavigate }) {
 
   return (
     <div>
+      <section className="dashboard-hero">
+        <div className="dashboard-hero-content">
+          <span className="hero-eyebrow">
+            <Leaf aria-hidden="true" />
+            {isFarmer ? "FARMER WORKSPACE" : isBuyer ? "BUYER WORKSPACE" : "ADMIN WORKSPACE"}
+          </span>
+          <h2>
+            {isFarmer
+              ? "Your harvest, reaching further."
+              : isBuyer
+                ? "Good food starts with great growers."
+                : "A clearer view of your marketplace."}
+          </h2>
+          <p>
+            {isFarmer
+              ? "Manage your listings, follow orders, and find practical tools for your farm."
+              : isBuyer
+                ? "Discover fresh local harvests and keep every order in one place."
+                : "Keep an eye on users, listings, and the health of your marketplace."}
+          </p>
+          <button
+            type="button"
+            className="hero-action"
+            onClick={() => onNavigate(isFarmer ? "Sell Harvest" : "Marketplace")}
+          >
+            {isFarmer ? "List a harvest" : "Explore marketplace"}
+            <ArrowRight aria-hidden="true" />
+          </button>
+        </div>
+        <div className="hero-illustration" aria-hidden="true">
+          <div className="hero-sun" />
+          <div className="hero-field hero-field-back" />
+          <div className="hero-field hero-field-front" />
+          <Sprout className="hero-sprout" />
+        </div>
+      </section>
+
       <div className="stats-grid">
         <StatCard title="Available Listings" value={totalProducts} icon="🌾" />
         <StatCard title="Total Stock" value={totalStock} icon="📦" />
@@ -696,7 +948,6 @@ function DashboardHome({ products, orders, isFarmer, isBuyer, onNavigate }) {
         <StatCard title="Pending Orders" value={pendingOrders} icon="⏳" />
       </div>
 
-      {/* Farmer-only farming tools section */}
       {isFarmer && (
         <section className="panel">
           <h2>🌱 Agricultural Tools & Suggestions</h2>
@@ -704,10 +955,10 @@ function DashboardHome({ products, orders, isFarmer, isBuyer, onNavigate }) {
 
           <div className="tool-grid">
             <ToolCard
-              icon="🌿"
-              title="Soil & Crop Advisor"
-              description="Discover crops suited to your soil and pH."
-              onClick={() => onNavigate("Soil & Crop Advisor")}
+              icon="🌱"
+              title="Smart Crop Advisor"
+              description="Get crop suggestions using soil type, pH, season, and water availability."
+              onClick={() => onNavigate("Smart Crop Advisor")}
             />
 
             <ToolCard
@@ -729,13 +980,6 @@ function DashboardHome({ products, orders, isFarmer, isBuyer, onNavigate }) {
               title="Nearby Crop Finder"
               description="Explore products by location."
               onClick={() => onNavigate("Nearby Crop Finder")}
-            />
-
-            <ToolCard
-              icon="🌤️"
-              title="Smart Crop Suggestions"
-              description="Explore crops by soil, season and water needs."
-              onClick={() => onNavigate("Smart Crop Suggestions")}
             />
 
             <ToolCard
@@ -868,9 +1112,48 @@ function Marketplace({
 }
 
 function ProductCard({ product, onOrder, isBuyer, farmerActions }) {
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const imageUrls = Array.isArray(product.imageUrls) ? product.imageUrls : [];
+  const additionalDetails = Object.entries(product.additionalDetails || {});
+  const imageUrl = getProductImageUrl(imageUrls[selectedImageIndex]);
+
   return (
     <div className="product-card">
-      <div className="product-icon">🌾</div>
+      <div className={`product-icon${imageUrl ? " has-image" : ""}`}>
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={`${getProductName(product)} harvest`}
+            loading="lazy"
+          />
+        ) : (
+          <span aria-hidden="true">🌾</span>
+        )}
+      </div>
+      {imageUrls.length > 1 && (
+        <div
+          className="product-image-thumbnails"
+          role="group"
+          aria-label={`${getProductName(product)} photos`}
+        >
+          {imageUrls.map((imagePath, index) => (
+            <button
+              type="button"
+              key={imagePath}
+              className={index === selectedImageIndex ? "active" : ""}
+              onClick={() => setSelectedImageIndex(index)}
+              aria-label={`Show photo ${index + 1} of ${getProductName(product)}`}
+              aria-pressed={index === selectedImageIndex}
+            >
+              <img
+                src={getProductImageUrl(imagePath)}
+                alt=""
+                loading="lazy"
+              />
+            </button>
+          ))}
+        </div>
+      )}
       <h3>{getProductName(product)}</h3>
       <span className="category-badge">{product.category}</span>
 
@@ -893,6 +1176,17 @@ function ProductCard({ product, onOrder, isBuyer, farmerActions }) {
         <strong>{product.location || "Not specified"}</strong>
       </div>
 
+      {additionalDetails.length > 0 && (
+        <dl className="product-additional-details">
+          {additionalDetails.map(([name, value]) => (
+            <div className="product-info" key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
       {isBuyer && onOrder && (
         <button onClick={() => onOrder(product)}>Place Order</button>
       )}
@@ -902,9 +1196,76 @@ function ProductCard({ product, onOrder, isBuyer, farmerActions }) {
   );
 }
 
-function SellHarvest({ listing, setListing, onSubmit, submitting }) {
+function SellHarvest({
+  listing,
+  setListing,
+  customDetails,
+  setCustomDetails,
+  photos,
+  setPhotos,
+  onSubmit,
+  submitting,
+}) {
+  const [photoError, setPhotoError] = useState("");
+
+  const previews = useMemo(
+    () =>
+      photos.map((file) => ({
+        file,
+        url: URL.createObjectURL(file),
+      })),
+    [photos]
+  );
+
+  useEffect(
+    () => () => previews.forEach((preview) => URL.revokeObjectURL(preview.url)),
+    [previews]
+  );
+
   const change = (event) => {
     setListing({ ...listing, [event.target.name]: event.target.value });
+  };
+
+  const changeCustomDetail = (index, field, value) => {
+    setCustomDetails((current) =>
+      current.map((detail, detailIndex) =>
+        detailIndex === index ? { ...detail, [field]: value } : detail
+      )
+    );
+  };
+
+  const changePhotos = (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+
+    if (files.length > maxProductImages) {
+      setPhotos([]);
+      setPhotoError(`Choose no more than ${maxProductImages} photos.`);
+      return;
+    }
+
+    const invalidType = files.find(
+      (file) => !productImageTypes.includes(file.type)
+    );
+
+    if (invalidType) {
+      setPhotos([]);
+      setPhotoError("Photos must be JPG or PNG files.");
+      return;
+    }
+
+    const oversizedFile = files.find(
+      (file) => file.size > maxProductImageSize
+    );
+
+    if (oversizedFile) {
+      setPhotos([]);
+      setPhotoError("Each photo must be 5 MB or smaller.");
+      return;
+    }
+
+    setPhotoError("");
+    setPhotos(files);
   };
 
   return (
@@ -989,6 +1350,111 @@ function SellHarvest({ listing, setListing, onSubmit, submitting }) {
             rows="4"
           />
         </label>
+
+        <fieldset className="custom-details full-width">
+          <legend>Additional details (optional)</legend>
+          <p>Add information that helps buyers understand your product.</p>
+          {customDetails.map((detail, index) => (
+            <div className="custom-detail-row" key={index}>
+              <label>
+                Detail name
+                <input
+                  value={detail.name}
+                  onChange={(event) =>
+                    changeCustomDetail(index, "name", event.target.value)
+                  }
+                  maxLength="60"
+                  placeholder="e.g. Harvest date"
+                  required
+                />
+              </label>
+              <label>
+                Value
+                <input
+                  value={detail.value}
+                  onChange={(event) =>
+                    changeCustomDetail(index, "value", event.target.value)
+                  }
+                  maxLength="300"
+                  placeholder="Enter a value"
+                  required
+                />
+              </label>
+              <button
+                type="button"
+                className="remove-detail-button"
+                onClick={() =>
+                  setCustomDetails((current) =>
+                    current.filter((_, detailIndex) => detailIndex !== index)
+                  )
+                }
+                aria-label={`Remove additional detail ${index + 1}`}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="add-detail-button"
+            onClick={() =>
+              setCustomDetails((current) => [
+                ...current,
+                { name: "", value: "" },
+              ])
+            }
+            disabled={customDetails.length >= maxAdditionalDetails}
+          >
+            Add a detail
+          </button>
+          <span className="upload-help">
+            Add up to {maxAdditionalDetails} details, such as harvest date,
+            farming method, or quality grade.
+          </span>
+        </fieldset>
+
+        <label className="full-width upload-field">
+          Product Photos
+          <input
+            type="file"
+            accept="image/jpeg,image/png"
+            multiple
+            onChange={changePhotos}
+            aria-describedby="product-photo-help"
+          />
+          <span id="product-photo-help" className="upload-help">
+            Add up to 5 JPG or PNG photos. Each photo can be up to 5 MB.
+          </span>
+        </label>
+
+        {photoError && (
+          <p className="photo-error full-width" role="alert">
+            {photoError}
+          </p>
+        )}
+
+        {previews.length > 0 && (
+          <div className="photo-preview-grid full-width">
+            {previews.map((preview, index) => (
+              <figure className="photo-preview" key={preview.url}>
+                <img src={preview.url} alt={`Selected photo ${index + 1}`} />
+                <figcaption>{preview.file.name}</figcaption>
+                <button
+                  type="button"
+                  className="remove-photo-button"
+                  onClick={() =>
+                    setPhotos((current) =>
+                      current.filter((_, photoIndex) => photoIndex !== index)
+                    )
+                  }
+                  aria-label={`Remove ${preview.file.name}`}
+                >
+                  ×
+                </button>
+              </figure>
+            ))}
+          </div>
+        )}
 
         <button disabled={submitting}>
           {submitting ? "Publishing..." : "Publish Listing"}
@@ -1133,7 +1599,8 @@ function Orders({ orders, isFarmer, onUpdate }) {
   );
 }
 
-function SoilCropAdvisor() {
+// Combined Soil & Crop Advisor + Smart Crop Suggestions
+function SmartCropAdvisor() {
   const [soil, setSoil] = useState("Black");
   const [ph, setPh] = useState("7");
   const [season, setSeason] = useState("Kharif");
@@ -1144,6 +1611,11 @@ function SoilCropAdvisor() {
     event.preventDefault();
 
     const value = Number(ph);
+
+    if (ph === "" || value < 0 || value > 14) {
+      setResults([]);
+      return;
+    }
 
     const matching = crops.filter(
       (crop) =>
@@ -1159,10 +1631,11 @@ function SoilCropAdvisor() {
 
   return (
     <section className="panel">
-      <h2>🌿 Soil & Crop Advisor</h2>
+      <h2>🌱 Smart Crop Advisor</h2>
       <p>
-        Choose your soil characteristics to view possible crop matches.
-        Recommendations are general guidance, not laboratory-based advice.
+        Find suitable crops using your soil type, soil pH, season, and water
+        availability. This combines the Soil & Crop Advisor and Smart Crop
+        Suggestions into one tool.
       </p>
 
       <form className="form-grid" onSubmit={advise}>
@@ -1177,7 +1650,7 @@ function SoilCropAdvisor() {
         </label>
 
         <label>
-          Soil pH
+          Soil pH (0–14)
           <input
             type="number"
             min="0"
@@ -1185,6 +1658,7 @@ function SoilCropAdvisor() {
             step="0.1"
             value={ph}
             onChange={(e) => setPh(e.target.value)}
+            required
           />
         </label>
 
@@ -1206,26 +1680,43 @@ function SoilCropAdvisor() {
           </select>
         </label>
 
-        <button>Find Suitable Crops</button>
+        <button type="submit">Find Suitable Crops</button>
       </form>
 
-      {results && (
+      {results !== null && (
         <div className="recommendation-list">
-          <h3>Recommended Crop Matches</h3>
+          <h3>🌾 Recommended Crop Matches</h3>
 
           {results.length === 0 ? (
-            <p>No crop matches these selections in our sample guide.</p>
+            <p>
+              No crop matches these selections in our sample guide. Try changing
+              your soil, pH, season, or water availability.
+            </p>
           ) : (
-            results.map((crop) => (
-              <div className="recommendation-card" key={crop.name}>
-                <h3>🌾 {crop.name}</h3>
-                <p>Water requirement: {crop.water}</p>
-                <p>General fertilizer reference: {crop.fertilizer}</p>
-              </div>
-            ))
+            <div className="product-grid">
+              {results.map((crop) => (
+                <div className="recommendation-card" key={crop.name}>
+                  <h3>🌱 {crop.name}</h3>
+                  <p>Suitable soil: {crop.soil.join(", ")}</p>
+                  <p>
+                    Suitable pH: {crop.ph[0]} – {crop.ph[1]}
+                  </p>
+                  <p>Season: {crop.season.join(", ")}</p>
+                  <p>Water requirement: {crop.water}</p>
+                  <p>General fertilizer reference: {crop.fertilizer}</p>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
+
+      <p className="disclaimer">
+        These are sample rule-based recommendations, not laboratory-based soil
+        analysis or live weather and market predictions. Confirm soil nutrient
+        levels and local crop suitability with your agricultural extension
+        officer before making major crop investment decisions.
+      </p>
     </section>
   );
 }
@@ -1293,40 +1784,22 @@ function CropDiseaseAssistant() {
   const [image, setImage] = useState(null);
   const [result, setResult] = useState("");
   const [loading, setLoading] = useState(false);
-
   const analyze = async (event) => {
     event.preventDefault();
+
+    if (!symptoms.trim() && !image) {
+      setResult("Describe the symptoms or upload a crop photo.");
+      return;
+    }
+
     setLoading(true);
     setResult("");
 
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"}/api/ai/disease-detection`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("agroconnect_token") || ""}`,
-          },
-          body: (() => {
-            const data = new FormData();
-            data.append("crop", crop);
-            data.append("symptoms", symptoms);
-            if (image) data.append("image", image);
-            return data;
-          })(),
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          "AI disease analysis backend is not configured yet. Connect an AI service to enable diagnosis."
-        );
-      }
-
-      const data = await response.json();
-      setResult(data.result || data.message || JSON.stringify(data));
+      const response = await analyzeCropHealth({ crop, symptoms, image });
+      setResult(response.data.answer);
     } catch (error) {
-      setResult(error.message);
+      setResult(getErrorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -1336,8 +1809,8 @@ function CropDiseaseAssistant() {
     <section className="panel">
       <h2>🦠 Crop Disease Assistant</h2>
       <p>
-        Describe symptoms or upload a crop photo. Diagnosis is available only
-        after connecting the AI disease-analysis backend.
+        Describe symptoms or upload a clear crop photo for preliminary AI
+        guidance. Results are not a confirmed diagnosis.
       </p>
 
       <form className="form-grid" onSubmit={analyze}>
@@ -1365,9 +1838,28 @@ function CropDiseaseAssistant() {
           Upload Crop Image
           <input
             type="file"
-            accept="image/*"
-            onChange={(e) => setImage(e.target.files?.[0] || null)}
+            accept="image/jpeg,image/png"
+            onChange={(event) => {
+              const file = event.target.files?.[0] || null;
+              if (file && !["image/jpeg", "image/png"].includes(file.type)) {
+                setImage(null);
+                setResult("Crop photos must be JPG or PNG files.");
+                event.target.value = "";
+                return;
+              }
+              if (file && file.size > 5 * 1024 * 1024) {
+                setImage(null);
+                setResult("Crop photos must be 5 MB or smaller.");
+                event.target.value = "";
+                return;
+              }
+              setImage(file);
+              setResult("");
+            }}
           />
+          <span className="upload-help">
+            JPG or PNG, up to 5 MB. Your photo is sent to OpenAI for analysis.
+          </span>
         </label>
 
         <button disabled={loading}>
@@ -1376,6 +1868,10 @@ function CropDiseaseAssistant() {
       </form>
 
       {result && <div className="recommendation-card">{result}</div>}
+      <p className="disclaimer">
+        AI guidance can be incomplete or incorrect. Consult a local
+        agricultural expert before treatment, especially before using chemicals.
+      </p>
     </section>
   );
 }
@@ -1431,91 +1927,15 @@ function NearbyCropFinder({ products, setSearch, setCategory, onNavigate }) {
   );
 }
 
-function SmartCropSuggestions() {
-  const [season, setSeason] = useState("Kharif");
-  const [soil, setSoil] = useState("Black");
-  const [water, setWater] = useState("Medium");
-
-  const suggestions = crops.filter(
-    (crop) =>
-      crop.season.includes(season) &&
-      crop.soil.includes(soil) &&
-      (water === "Any" || crop.water === water)
-  );
-
-  return (
-    <section className="panel">
-      <h2>🌤️ Smart Crop Suggestions</h2>
-      <p>
-        Explore example crop matches based on season, soil, and water
-        availability.
-      </p>
-
-      <div className="form-grid">
-        <label>
-          Season
-          <select value={season} onChange={(e) => setSeason(e.target.value)}>
-            <option>Kharif</option>
-            <option>Rabi</option>
-          </select>
-        </label>
-
-        <label>
-          Soil Type
-          <select value={soil} onChange={(e) => setSoil(e.target.value)}>
-            <option>Black</option>
-            <option>Clay</option>
-            <option>Loamy</option>
-            <option>Sandy</option>
-          </select>
-        </label>
-
-        <label>
-          Water Availability
-          <select value={water} onChange={(e) => setWater(e.target.value)}>
-            <option>Any</option>
-            <option>Low</option>
-            <option>Medium</option>
-            <option>High</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="recommendation-list">
-        {suggestions.length === 0 ? (
-          <p>No sample recommendations match these selections.</p>
-        ) : (
-          suggestions.map((crop) => (
-            <div className="recommendation-card" key={crop.name}>
-              <h3>🌱 {crop.name}</h3>
-              <p>Soil: {crop.soil.join(", ")}</p>
-              <p>Suitable pH range: {crop.ph[0]} - {crop.ph[1]}</p>
-              <p>Season: {crop.season.join(", ")}</p>
-              <p>Water requirement: {crop.water}</p>
-            </div>
-          ))
-        )}
-      </div>
-
-      <p className="disclaimer">
-        These are sample rules, not live weather, market-price, or
-        location-specific predictions. Consult local agricultural experts
-        before making crop investment decisions.
-      </p>
-    </section>
-  );
-}
-
 function AgroAIAssistant() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([
     {
       role: "assistant",
-      text: "Welcome to Agro AI Assistant. Ask a farming question to get started. A real AI response requires a connected backend model.",
+      text: "Welcome to Agro AI Assistant. Ask a question about crops, soil, irrigation, or farming practices.",
     },
   ]);
   const [loading, setLoading] = useState(false);
-
   const sendMessage = async (event) => {
     event.preventDefault();
 
@@ -1532,37 +1952,23 @@ function AgroAIAssistant() {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"}/api/ai/chat`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${localStorage.getItem("agroconnect_token") || ""}`,
-          },
-          body: JSON.stringify({ question: userMessage }),
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          "Agro AI backend is not connected yet. Configure /api/ai/chat with an AI model to receive AI-generated answers."
-        );
-      }
-
-      const data = await response.json();
+      const history = messages
+        .slice(1)
+        .slice(-10)
+        .map(({ role, text }) => ({ role, content: text }));
+      const response = await askAgroAI(userMessage, history);
 
       setMessages((previous) => [
         ...previous,
         {
           role: "assistant",
-          text: data.answer || data.response || "No response received.",
+          text: response.data.answer,
         },
       ]);
     } catch (error) {
       setMessages((previous) => [
         ...previous,
-        { role: "assistant", text: error.message },
+        { role: "assistant", text: getErrorMessage(error) },
       ]);
     } finally {
       setLoading(false);
@@ -1613,41 +2019,63 @@ function AdminPanel() {
   const [orders, setOrders] = useState([]);
 
   const [activeTab, setActiveTab] = useState("Overview");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  const loadAdminData = async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const [
-        statsResponse,
-        usersResponse,
-        productsResponse,
-        ordersResponse,
-      ] = await Promise.all([
+  const fetchAdminData = useCallback(
+    () =>
+      Promise.all([
         getAdminDashboardStats(),
         getAllUsers(),
         getAdminProducts(),
         getAdminOrders(),
-      ]);
+      ]),
+    []
+  );
 
+  const applyAdminData = useCallback(
+    ([statsResponse, usersResponse, productsResponse, ordersResponse]) => {
       setStats(statsResponse.data);
       setUsers(getList(usersResponse));
       setProducts(getList(productsResponse));
       setOrders(getList(ordersResponse));
+    },
+    []
+  );
+
+  const loadAdminData = useCallback(async ({ showLoading = true } = {}) => {
+    if (showLoading) {
+      setLoading(true);
+      setError("");
+    }
+
+    try {
+      applyAdminData(await fetchAdminData());
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  };
+  }, [applyAdminData, fetchAdminData]);
 
   useEffect(() => {
-    loadAdminData();
-  }, []);
+    let active = true;
+    fetchAdminData()
+      .then((data) => {
+        if (active) applyAdminData(data);
+      })
+      .catch((err) => {
+        if (active) setError(getErrorMessage(err));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [applyAdminData, fetchAdminData]);
 
   const notifyAdmin = (text) => {
     setMessage(text);
@@ -1971,4 +2399,5 @@ function AdminPanel() {
       </p>
     </section>
   );
+
 }

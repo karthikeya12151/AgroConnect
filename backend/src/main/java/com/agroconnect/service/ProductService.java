@@ -1,11 +1,20 @@
 
 package com.agroconnect.service;
 
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.agroconnect.dto.ProductRequest;
 import com.agroconnect.dto.ProductResponse;
@@ -20,13 +29,16 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+    private final ProductImageStorageService productImageStorageService;
 
     public ProductService(
             ProductRepository productRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            ProductImageStorageService productImageStorageService) {
 
         this.productRepository = productRepository;
         this.userRepository = userRepository;
+        this.productImageStorageService = productImageStorageService;
     }
 
     private User getFarmer(String email) {
@@ -46,11 +58,17 @@ public class ProductService {
     @Transactional
     public ProductResponse createProduct(
             ProductRequest request, String email) {
+        return createProduct(request, email, List.of());
+    }
+
+    @Transactional
+    public ProductResponse createProduct(
+            ProductRequest request,
+            String email,
+            List<MultipartFile> images) {
 
         User farmer = getFarmer(email);
-
         Product product = new Product();
-
         product.setProductName(request.getProductName());
         product.setDescription(request.getDescription());
         product.setCategory(request.getCategory());
@@ -58,11 +76,29 @@ public class ProductService {
         product.setUnit(request.getUnit());
         product.setPricePerUnit(request.getPricePerUnit());
         product.setLocation(request.getLocation());
+        product.setAdditionalDetails(
+                normalizeAdditionalDetails(request.getAdditionalDetails()));
         product.setFarmer(farmer);
 
-        Product savedProduct = productRepository.save(product);
+        List<String> storedFileNames = images == null || images.isEmpty()
+                ? List.of()
+                : productImageStorageService.store(images);
+        product.setImageFileNames(storedFileNames);
 
-        return mapToResponse(savedProduct);
+        try {
+            Product savedProduct = productRepository.save(product);
+            return mapToResponse(savedProduct);
+        } catch (RuntimeException exception) {
+            if (!storedFileNames.isEmpty()) {
+                try {
+                    productImageStorageService.deleteAll(storedFileNames);
+                } catch (RuntimeException cleanupException) {
+                    exception.addSuppressed(cleanupException);
+                }
+            }
+
+            throw exception;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -116,6 +152,20 @@ public class ProductService {
         return mapToResponse(product);
     }
 
+    @Transactional(readOnly = true)
+    public Resource getProductImage(Long productId, String fileName) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Product not found"));
+
+        if (!product.getImageFileNames().contains(fileName)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Product photo not found");
+        }
+
+        return productImageStorageService.load(fileName);
+    }
+
     @Transactional
     public ProductResponse updateProduct(
             Long productId, ProductRequest request, String email) {
@@ -131,6 +181,8 @@ public class ProductService {
         product.setUnit(request.getUnit());
         product.setPricePerUnit(request.getPricePerUnit());
         product.setLocation(request.getLocation());
+        product.setAdditionalDetails(
+                normalizeAdditionalDetails(request.getAdditionalDetails()));
 
         return mapToResponse(productRepository.save(product));
     }
@@ -143,6 +195,7 @@ public class ProductService {
         Product product = getOwnedProduct(productId, farmer);
 
         productRepository.delete(product);
+        productImageStorageService.deleteAll(product.getImageFileNames());
     }
 
     // Admin: view all products
@@ -164,6 +217,7 @@ public class ProductService {
                         "Product not found"));
 
         productRepository.delete(product);
+        productImageStorageService.deleteAll(product.getImageFileNames());
     }
 
     private Product getOwnedProduct(Long productId, User farmer) {
@@ -181,6 +235,10 @@ public class ProductService {
     }
 
     private ProductResponse mapToResponse(Product product) {
+        List<String> imageUrls = product.getImageFileNames().stream()
+                .map(fileName -> "/api/products/" + product.getId()
+                        + "/images/" + fileName)
+                .toList();
 
         return new ProductResponse(
                 product.getId(),
@@ -191,10 +249,33 @@ public class ProductService {
                 product.getUnit(),
                 product.getPricePerUnit(),
                 product.getLocation(),
+                product.getAdditionalDetails(),
+                imageUrls,
                 product.getStatus(),
                 product.getFarmer().getId(),
                 product.getFarmer().getFullName(),
                 product.getCreatedAt()
         );
+    }
+
+    private Map<String, String> normalizeAdditionalDetails(
+            Map<String, String> additionalDetails) {
+        if (additionalDetails == null) {
+            throw new IllegalArgumentException(
+                    "Additional details cannot be null");
+        }
+
+        Map<String, String> normalized = new LinkedHashMap<>();
+        Set<String> normalizedNames = new HashSet<>();
+        additionalDetails.forEach((name, value) -> {
+            String trimmedName = name.trim();
+            String normalizedName = trimmedName.toLowerCase(Locale.ROOT);
+            if (!normalizedNames.add(normalizedName)) {
+                throw new IllegalArgumentException(
+                        "Additional detail names must be unique");
+            }
+            normalized.put(trimmedName, value.trim());
+        });
+        return normalized;
     }
 }

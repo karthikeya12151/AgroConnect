@@ -26,4 +26,8 @@ Thumbs.db
 # Private database configuration
 backend/src/main/resources/application.properties
 
+# Uploaded harvest photos
+backend/uploads/
+/uploads/
+
 desktop.ini

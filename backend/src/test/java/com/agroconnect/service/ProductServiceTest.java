@@ -2,6 +2,7 @@
 package com.agroconnect.service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +36,9 @@ class ProductServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private ProductImageStorageService productImageStorageService;
 
     @InjectMocks
     private ProductService productService;
@@ -85,6 +89,7 @@ class ProductServiceTest {
 
     @Test
     void createProductSuccessfully() {
+        request.setAdditionalDetails(Map.of("Harvest date", "May 2025"));
 
         when(userRepository.findByEmail("farmer@test.com"))
                 .thenReturn(Optional.of(farmer));
@@ -101,8 +106,28 @@ class ProductServiceTest {
 
         assertNotNull(response);
         assertEquals("Fresh Tomatoes", response.getProductName());
+        assertEquals(
+                Map.of("Harvest date", "May 2025"),
+                response.getAdditionalDetails()
+        );
 
         verify(productRepository).save(any(Product.class));
+    }
+
+    @Test
+    void createProductRejectsDuplicateAdditionalDetailNames() {
+        request.setAdditionalDetails(Map.of(
+                "Harvest date", "May 2025",
+                " harvest DATE ", "June 2025"
+        ));
+        when(userRepository.findByEmail("farmer@test.com"))
+                .thenReturn(Optional.of(farmer));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> productService.createProduct(request, "farmer@test.com")
+        );
+        verify(productRepository, never()).save(any(Product.class));
     }
 
     @Test
@@ -130,6 +155,24 @@ class ProductServiceTest {
 
         assertEquals(1, responses.size());
         assertEquals("Fresh Tomatoes", responses.get(0).getProductName());
+    }
+
+    @Test
+    void productResponseContainsUrlsForSavedPhotos() {
+
+        product.setImageFileNames(
+                List.of("ce4d5071-23a5-44fd-9e10-6943e65a7012.png")
+        );
+        when(productRepository.findByStatus("AVAILABLE"))
+                .thenReturn(List.of(product));
+
+        List<ProductResponse> responses =
+                productService.getAvailableProducts();
+
+        assertEquals(
+                "/api/products/10/images/ce4d5071-23a5-44fd-9e10-6943e65a7012.png",
+                responses.get(0).getImageUrls().get(0)
+        );
     }
 
     @Test

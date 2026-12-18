@@ -128,8 +128,8 @@ export default function Login({ onNavigate, onLogin }) {
               </button>
             </div>
 
-            <button type="submit" className="auth-submit">
-              Login to AgroConnect →
+            <button type="submit" className="auth-submit" disabled={loading}>
+              {loading ? "Signing in..." : "Login to AgroConnect →"}
             </button>
           </form>
 

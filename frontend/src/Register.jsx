@@ -196,8 +196,8 @@ export default function Register({ onNavigate, onRegister }) {
               autoComplete="new-password"
             />
 
-            <button type="submit" className="auth-submit">
-              Create My Account →
+            <button type="submit" className="auth-submit" disabled={loading}>
+              {loading ? "Creating account..." : "Create My Account →"}
             </button>
           </form>
 

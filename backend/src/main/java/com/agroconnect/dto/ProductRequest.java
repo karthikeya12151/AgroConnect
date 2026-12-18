@@ -1,5 +1,8 @@
 package com.agroconnect.dto;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -39,4 +42,11 @@ public class ProductRequest {
     @NotBlank(message = "Location is required")
     @Size(max = 150)
     private String location;
+
+    @NotNull
+    @Size(max = 10, message = "Add no more than 10 custom details")
+    private Map<
+            @NotBlank @Size(max = 60) String,
+            @NotBlank @Size(max = 300) String
+            > additionalDetails = new LinkedHashMap<>();
 }

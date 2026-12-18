@@ -4,8 +4,13 @@ package com.agroconnect.controller;
 import java.security.Principal;
 import java.util.List;
 
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.agroconnect.dto.ProductRequest;
 import com.agroconnect.dto.ProductResponse;
@@ -54,6 +60,20 @@ public class ProductController {
         return productService.getProductById(id);
     }
 
+    @GetMapping("/{id}/images/{fileName}")
+    public ResponseEntity<Resource> getProductImage(
+            @PathVariable Long id,
+            @PathVariable String fileName) {
+        Resource image = productService.getProductImage(id, fileName);
+        MediaType mediaType = MediaTypeFactory.getMediaType(image)
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
+
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .header("X-Content-Type-Options", "nosniff")
+                .body(image);
+    }
+
     // View products belonging to logged-in farmer
     @GetMapping("/my-products")
     @PreAuthorize("hasRole('FARMER')")
@@ -62,7 +82,7 @@ public class ProductController {
     }
 
     // Create product
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('FARMER')")
     public ProductResponse createProduct(
@@ -71,6 +91,19 @@ public class ProductController {
 
         return productService.createProduct(
                 request, principal.getName());
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('FARMER')")
+    public ProductResponse createProduct(
+            @Valid @RequestPart("product") ProductRequest request,
+            @RequestPart(value = "images", required = false)
+            List<MultipartFile> images,
+            Principal principal) {
+
+        return productService.createProduct(
+                request, principal.getName(), images);
     }
 
     // Update product
