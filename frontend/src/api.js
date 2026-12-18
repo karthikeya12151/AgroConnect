@@ -89,7 +89,11 @@ export const updateFarm = (id, farmData) =>
 export const deleteFarm = (id) =>
   api.delete(`/api/farms/${id}`);
 
-// ADMIN
+// ADMIN DASHBOARD
+export const getAdminDashboardStats = () =>
+  api.get("/api/admin/dashboard/stats");
+
+// ADMIN USERS
 export const getAllUsers = () =>
   api.get("/api/admin/users");
 
@@ -97,6 +101,22 @@ export const getUserById = (id) =>
   api.get(`/api/admin/users/${id}`);
 
 export const updateUserStatus = (id, enabled) =>
-  api.patch(`/api/admin/users/${id}/status?enabled=${enabled}`);
+  api.patch(`/api/admin/users/${id}/status`, null, {
+    params: { enabled },
+  });
+
+export const deleteAdminUser = (id) =>
+  api.delete(`/api/admin/users/${id}`);
+
+// ADMIN PRODUCTS
+export const getAdminProducts = () =>
+  api.get("/api/admin/products");
+
+export const deleteAdminProduct = (id) =>
+  api.delete(`/api/admin/products/${id}`);
+
+// ADMIN ORDERS
+export const getAdminOrders = () =>
+  api.get("/api/admin/orders");
 
 export default api;

@@ -1,3 +1,4 @@
+
 package com.agroconnect.service;
 
 import java.math.BigDecimal;
@@ -54,7 +55,8 @@ public class OrderService {
         User user = getUser(email);
 
         if (user.getRole() != Role.BUYER) {
-            throw new AccessDeniedException("Only buyers can perform this action");
+            throw new AccessDeniedException(
+                    "Only buyers can perform this action");
         }
 
         return user;
@@ -65,14 +67,16 @@ public class OrderService {
         User user = getUser(email);
 
         if (user.getRole() != Role.FARMER) {
-            throw new AccessDeniedException("Only farmers can perform this action");
+            throw new AccessDeniedException(
+                    "Only farmers can perform this action");
         }
 
         return user;
     }
 
     @Transactional
-    public OrderResponse placeOrder(OrderRequest request, String email) {
+    public OrderResponse placeOrder(
+            OrderRequest request, String email) {
 
         User buyer = getBuyer(email);
 
@@ -113,7 +117,8 @@ public class OrderService {
         order.setDeliveryAddress(request.getDeliveryAddress());
         order.setStatus(OrderStatus.PENDING);
 
-        product.setQuantity(product.getQuantity() - request.getQuantity());
+        product.setQuantity(
+                product.getQuantity() - request.getQuantity());
 
         if (product.getQuantity() == 0) {
             product.setStatus("OUT_OF_STOCK");
@@ -149,7 +154,8 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse getOrderById(Long orderId, String email) {
+    public OrderResponse getOrderById(
+            Long orderId, String email) {
 
         User user = getUser(email);
 
@@ -157,20 +163,37 @@ public class OrderService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Order not found"));
 
-        boolean isBuyer = order.getBuyer().getId().equals(user.getId());
-        boolean isFarmer = order.getFarmer().getId().equals(user.getId());
+        boolean isBuyer =
+                order.getBuyer().getId().equals(user.getId());
+
+        boolean isFarmer =
+                order.getFarmer().getId().equals(user.getId());
 
         if (!isBuyer && !isFarmer && user.getRole() != Role.ADMIN) {
-            throw new AccessDeniedException("You are not authorized to view this order");
+            throw new AccessDeniedException(
+                    "You are not authorized to view this order");
         }
 
         return mapToResponse(order);
     }
 
+    // Admin: view all orders
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getAllOrdersForAdmin() {
+
+        return orderRepository.findAll()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
     @Transactional
     public OrderResponse updateOrderStatus(
-            Long orderId, OrderStatus newStatus, String email) {
-                        if (newStatus == null) {
+            Long orderId,
+            OrderStatus newStatus,
+            String email) {
+
+        if (newStatus == null) {
             throw new IllegalArgumentException(
                     "New order status is required");
         }
@@ -181,13 +204,17 @@ public class OrderService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Order not found"));
 
-        boolean isBuyer = order.getBuyer().getId().equals(user.getId());
-        boolean isFarmer = order.getFarmer().getId().equals(user.getId());
+        boolean isBuyer =
+                order.getBuyer().getId().equals(user.getId());
+
+        boolean isFarmer =
+                order.getFarmer().getId().equals(user.getId());
 
         if (newStatus == OrderStatus.CANCELLED) {
 
             if (!isBuyer) {
-                throw new AccessDeniedException("Only the buyer can cancel this order");
+                throw new AccessDeniedException(
+                        "Only the buyer can cancel this order");
             }
 
             if (order.getStatus() != OrderStatus.PENDING) {
@@ -201,7 +228,8 @@ public class OrderService {
         else if (newStatus == OrderStatus.REJECTED) {
 
             if (!isFarmer) {
-                throw new AccessDeniedException("Only the farmer can reject this order");
+                throw new AccessDeniedException(
+                        "Only the farmer can reject this order");
             }
 
             if (order.getStatus() != OrderStatus.PENDING) {
@@ -215,7 +243,8 @@ public class OrderService {
         else {
 
             if (!isFarmer) {
-                throw new AccessDeniedException("Only the farmer can update order status");
+                throw new AccessDeniedException(
+                        "Only farmers can update order status");
             }
 
             boolean validTransition =
@@ -251,6 +280,7 @@ public class OrderService {
 
         if ("OUT_OF_STOCK".equals(product.getStatus())
                 || "AVAILABLE".equals(product.getStatus())) {
+
             product.setStatus("AVAILABLE");
         }
 

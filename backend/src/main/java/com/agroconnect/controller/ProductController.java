@@ -1,3 +1,4 @@
+
 package com.agroconnect.controller;
 
 import java.security.Principal;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,6 +37,15 @@ public class ProductController {
     @GetMapping
     public List<ProductResponse> getAvailableProducts() {
         return productService.getAvailableProducts();
+    }
+
+    // Search products by location and category
+    @GetMapping("/search")
+    public List<ProductResponse> searchProducts(
+            @RequestParam(required = false) String location,
+            @RequestParam(required = false) String category) {
+
+        return productService.searchProducts(location, category);
     }
 
     // View a single product
@@ -74,7 +85,7 @@ public class ProductController {
                 id, request, principal.getName());
     }
 
-    // Delete product
+    // Delete own product
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('FARMER')")

@@ -7,16 +7,77 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.agroconnect.dto.UserResponse;
+import com.agroconnect.dto.AdminDashboardStatsResponse;
 import com.agroconnect.entity.User;
+import com.agroconnect.entity.Role;
+import com.agroconnect.entity.OrderStatus;
 import com.agroconnect.repository.UserRepository;
+import com.agroconnect.repository.ProductRepository;
+import com.agroconnect.repository.OrderRepository;
 
 @Service
 public class AdminService {
 
     private final UserRepository userRepository;
+    private final ProductRepository productRepository;
+    private final OrderRepository orderRepository;
 
-    public AdminService(UserRepository userRepository) {
+    public AdminService(
+            UserRepository userRepository,
+            ProductRepository productRepository,
+            OrderRepository orderRepository) {
+
         this.userRepository = userRepository;
+        this.productRepository = productRepository;
+        this.orderRepository = orderRepository;
+    }
+
+    // Dashboard statistics
+    @Transactional(readOnly = true)
+    public AdminDashboardStatsResponse getDashboardStats() {
+
+        long totalUsers = userRepository.count();
+
+        long totalFarmers = userRepository.countByRole(Role.FARMER);
+
+        long totalBuyers = userRepository.countByRole(Role.BUYER);
+
+        long totalAdmins = userRepository.countByRole(Role.ADMIN);
+
+        long enabledUsers = userRepository.countByEnabled(true);
+
+        long disabledUsers = userRepository.countByEnabled(false);
+
+        long totalProducts = productRepository.count();
+
+        long availableProducts =
+                productRepository.countByStatus("AVAILABLE");
+
+        long outOfStockProducts =
+                productRepository.countByStatus("OUT_OF_STOCK");
+
+        long totalOrders = orderRepository.count();
+
+        long pendingOrders =
+                orderRepository.countByStatus(OrderStatus.PENDING);
+
+        long completedOrders =
+                orderRepository.countByStatus(OrderStatus.DELIVERED);
+
+        return new AdminDashboardStatsResponse(
+                totalUsers,
+                totalFarmers,
+                totalBuyers,
+                totalAdmins,
+                enabledUsers,
+                disabledUsers,
+                totalProducts,
+                availableProducts,
+                outOfStockProducts,
+                totalOrders,
+                pendingOrders,
+                completedOrders
+        );
     }
 
     // View all registered users

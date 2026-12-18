@@ -1,3 +1,4 @@
+
 package com.agroconnect.repository;
 
 import java.util.List;
@@ -22,6 +23,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByFarmerIdOrderByCreatedAtDesc(Long farmerId);
 
     List<Order> findByStatus(OrderStatus status);
+
+    long countByStatus(OrderStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.id = :orderId")

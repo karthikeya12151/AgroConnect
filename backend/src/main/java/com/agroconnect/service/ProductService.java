@@ -1,3 +1,4 @@
+
 package com.agroconnect.service;
 
 import java.util.List;
@@ -30,17 +31,17 @@ public class ProductService {
 
     private User getFarmer(String email) {
 
-    User user = userRepository.findByEmail(email)
-            .orElseThrow(() -> new IllegalArgumentException(
-                    "User not found"));
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "User not found"));
 
-    if (user.getRole() != Role.FARMER) {
-        throw new AccessDeniedException(
-                "Only farmers can manage products");
+        if (user.getRole() != Role.FARMER) {
+            throw new AccessDeniedException(
+                    "Only farmers can manage products");
+        }
+
+        return user;
     }
-
-    return user;
-}
 
     @Transactional
     public ProductResponse createProduct(
@@ -69,6 +70,27 @@ public class ProductService {
 
         return productRepository.findByStatus("AVAILABLE")
                 .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductResponse> searchProducts(
+            String location, String category) {
+
+        return productRepository.findByStatus("AVAILABLE")
+                .stream()
+                .filter(product ->
+                        location == null || location.isBlank()
+                        || product.getLocation() != null
+                        && product.getLocation()
+                                .toLowerCase()
+                                .contains(location.toLowerCase()))
+                .filter(product ->
+                        category == null || category.isBlank()
+                        || product.getCategory() != null
+                        && product.getCategory()
+                                .equalsIgnoreCase(category))
                 .map(this::mapToResponse)
                 .toList();
     }
@@ -123,19 +145,40 @@ public class ProductService {
         productRepository.delete(product);
     }
 
-   private Product getOwnedProduct(Long productId, User farmer) {
+    // Admin: view all products
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getAllProductsForAdmin() {
 
-    Product product = productRepository.findById(productId)
-            .orElseThrow(() -> new IllegalArgumentException(
-                    "Product not found"));
-
-    if (!product.getFarmer().getId().equals(farmer.getId())) {
-        throw new AccessDeniedException(
-                "You are not authorized to manage this product");
+        return productRepository.findAll()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
-    return product;
-}
+    // Admin: delete any product
+    @Transactional
+    public void adminDeleteProduct(Long productId) {
+
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Product not found"));
+
+        productRepository.delete(product);
+    }
+
+    private Product getOwnedProduct(Long productId, User farmer) {
+
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Product not found"));
+
+        if (!product.getFarmer().getId().equals(farmer.getId())) {
+            throw new AccessDeniedException(
+                    "You are not authorized to manage this product");
+        }
+
+        return product;
+    }
 
     private ProductResponse mapToResponse(Product product) {
 

@@ -1,3 +1,4 @@
+
 package com.agroconnect.repository;
 
 import java.util.List;
@@ -25,6 +26,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findByLocationContainingIgnoreCaseAndStatus(
             String location, String status);
+
+    long countByStatus(String status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Product p WHERE p.id = :productId")
