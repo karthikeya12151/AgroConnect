@@ -1,5 +1,4 @@
 package com.agroconnect.entity;
-
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -15,7 +14,6 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-
 @Entity
 @Table(name = "products")
 @Getter
